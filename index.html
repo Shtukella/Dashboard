@@ -361,6 +361,7 @@
       const [isModalOpen, setIsModalOpen] = useState(false);
       const [searchQuery, setSearchQuery] = useState('');
       const [filterComplexity, setFilterComplexity] = useState('All');
+      const [filterBlock, setFilterBlock] = useState('All');
       const [filterTribe, setFilterTribe] = useState('All');
       const [createdFrom, setCreatedFrom] = useState('');
       const [createdTo, setCreatedTo] = useState('');
@@ -371,14 +372,15 @@
       const [toastMessage, setToastMessage] = useState(null);
 
       const tribes = Array.from(new Set(MOCK_TASKS.map(t => t.tribe)));
+      const blocks = Array.from(new Set(MOCK_TASKS.map(t => t.block)));
 
       const activeCount = [
-        filterComplexity !== 'All', filterTribe !== 'All',
+        filterComplexity !== 'All', filterBlock !== 'All', filterTribe !== 'All',
         createdFrom, createdTo, deadlineFrom, deadlineTo
       ].filter(Boolean).length;
 
       const resetFilters = () => {
-        setFilterComplexity('All'); setFilterTribe('All');
+        setFilterComplexity('All'); setFilterBlock('All'); setFilterTribe('All');
         setCreatedFrom(''); setCreatedTo('');
         setDeadlineFrom(''); setDeadlineTo('');
       };
@@ -429,6 +431,7 @@
         t.status === activeTab &&
         (!searchQuery || t.title.toLowerCase().includes(searchQuery.toLowerCase())) &&
         (filterComplexity === 'All' || t.complexity === filterComplexity) &&
+        (filterBlock === 'All' || t.block === filterBlock) &&
         (filterTribe === 'All' || t.tribe === filterTribe) &&
         inRange(t.createdAt, createdFrom, createdTo) &&
         inRange(t.deadline, deadlineFrom, deadlineTo)
@@ -459,7 +462,6 @@
                     {tasks.filter(t => t.status !== 'completed').length}
                   </span>
                 </h1>
-                <p className="text-sm text-gray-500 mt-0.5">Управление личными задачами в системе BPM</p>
               </div>
 
               <div className="flex items-center gap-2">
@@ -503,7 +505,7 @@
               <div className="pt-4 border-t border-gray-100 flex flex-col gap-4">
 
                 {/* Row 1: dropdowns + reset */}
-                <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+                <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_1fr_auto] gap-3 items-end">
                   <div>
                     <label className={lbl}>Сложность</label>
                     <select value={filterComplexity} onChange={e => setFilterComplexity(e.target.value)} className={inp}>
@@ -513,6 +515,13 @@
                       <option value="Средняя">Средняя</option>
                       <option value="Сложная">Сложная</option>
                       <option value="Экспертная">Экспертная</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={lbl}>Блок</label>
+                    <select value={filterBlock} onChange={e => setFilterBlock(e.target.value)} className={inp}>
+                      <option value="All">Все блоки</option>
+                      {blocks.map(s => <option key={s} value={s}>{s}</option>)}
                     </select>
                   </div>
                   <div>
