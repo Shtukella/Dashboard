@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BPM Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #d8e0ec;
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(226, 232, 240, 0.8);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      border-radius: 16px;
+      transition: all 0.3s ease;
+    }
+
+    .glass-card:hover {
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+      border-color: rgba(203, 213, 225, 1);
+    }
+
+    .filter-panel {
+      overflow: hidden;
+      transition: max-height 0.35s ease, opacity 0.3s ease;
+    }
+
+    .filter-panel.closed {
+      max-height: 0;
+      opacity: 0;
+    }
+
+    .filter-panel.open {
+      max-height: 600px;
+      opacity: 1;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 10px;
+    }
+  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useRef } = React;
+
+    const Icons = {
+      Search: p => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>,
+      CheckCircle: p => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>,
+      Clock: p => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>,
+      Calendar: p => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>,
+      FileText: p => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>,
+      Plus: p => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>,
+      Filter: p => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" /></svg>,
+      XCircle: p => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>,
+      ChevronDown: p => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><polyline points="6 9 12 15 18 9" /></svg>,
+      Database: p => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" /><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" /></svg>,
+    };
+
+    const MOCK_TASKS = [
+      { id: 'Сн-ЦА/1000101-26', title: 'Согласование договора аренды', status: 'assigned', complexity: 'Сложная', dataType: 'file', type: 'Валидация', createdAt: '2026-04-01', deadline: '2026-04-05', block: 'КИБ', tribe: 'Дивизион "Малый и Микро Бизнес"', author: 'Иванов И.И.', version: 'П55555-01-01.00', fileName: 'Договор_Аренды.docx' },
+      { id: 'Сн-ЦА/1000102-26', title: 'Проверка коммерческого предложения', status: 'assigned', complexity: 'Базовая', dataType: 'file', type: 'Валидация', createdAt: '2026-04-02', deadline: '2026-04-08', block: 'КИБ', tribe: 'Дивизион "Корпоративные клиенты 360"', author: 'Петров П.П.', version: 'П55555-01-02.00', fileName: null },
+      { id: 'Сн-ЦА/1000103-26', title: 'Утверждение бюджета проекта', status: 'in-progress', complexity: 'Экспертная', dataType: 'database', type: 'Валидация', createdAt: '2026-04-01', deadline: '2026-04-04', block: 'КИБ', tribe: 'Дивизион "Малый и Микро Бизнес"', author: 'Сидоров С.С.', version: 'П55555-02-01.00', fileName: null },
+      { id: 'Сн-ЦА/1000104-26', title: 'Интервью с кандидатом', status: 'in-progress', complexity: 'Простая', dataType: 'file', type: 'Валидация', createdAt: '2026-04-03', deadline: '2026-04-10', block: 'КИБ', tribe: 'Дивизион "Корпоративные клиенты 360"', author: 'Козлов К.К.', version: 'П55555-03-01.00', fileName: 'Регламент_Подбора.docx' },
+      { id: 'Сн-ЦА/1000105-26', title: 'Оценка рисков нового контрагента', status: 'assigned', complexity: 'Средняя', dataType: 'database', type: 'Валидация', createdAt: '2026-04-02', deadline: '2026-04-07', block: 'КИБ', tribe: 'Дивизион "Малый и Микро Бизнес"', author: 'Алексеев А.А.', version: 'П55555-04-01.00', fileName: null },
+      { id: 'Сн-ЦА/1000106-26', title: 'Анализ нового регламента', status: 'completed', complexity: 'Базовая', dataType: 'file', type: 'Валидация', createdAt: '2026-03-20', deadline: '2026-03-25', block: 'КИБ', tribe: 'Дивизион "Корпоративные клиенты 360"', author: 'Федоров Ф.Ф.', decision: 'approved_with_remarks', version: 'П55555-01-00.01', fileName: 'Новый_Регламент.docx' },
+      { id: 'Сн-ЦА/1000107-26', title: 'Согласование кредитного лимита', status: 'completed', complexity: 'Сложная', dataType: 'file', type: 'Валидация', createdAt: '2026-03-22', deadline: '2026-03-29', block: 'КИБ', tribe: 'Дивизион "Малый и Микро Бизнес"', author: 'Иванов И.И.', decision: 'approved', version: 'П55555-05-01.00', fileName: 'Кредитный_Лимит.docx' },
+      { id: 'Сн-ЦА/1000108-26', title: 'Аудит информационной безопасности', status: 'completed', complexity: 'Экспертная', dataType: 'database', type: 'Валидация', createdAt: '2026-03-24', deadline: '2026-03-30', block: 'КИБ', tribe: 'Дивизион "Корпоративные клиенты 360"', author: 'Смирнов А.П.', decision: 'rejected', version: 'П55555-06-01.00', fileName: null },
+    ];
+
+    const ComplexityBadge = ({ complexity }) => {
+      const c = { 'Простая': 'bg-emerald-50 text-emerald-600 border-emerald-200', 'Базовая': 'bg-blue-50 text-blue-600 border-blue-200', 'Средняя': 'bg-amber-50 text-amber-600 border-amber-200', 'Сложная': 'bg-rose-50 text-rose-600 border-rose-200', 'Экспертная': 'bg-purple-50 text-purple-600 border-purple-200' };
+      return <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${c[complexity]}`}>{complexity}</span>;
+    };
+
+    const DecisionIcon = ({ decision }) => {
+      if (decision === 'approved') {
+        return (
+          <span title="Согласовано" className="inline-flex cursor-help">
+            <Icons.CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+          </span>
+        );
+      }
+      if (decision === 'approved_with_remarks') {
+        return (
+          <span title="Согласовано с замечаниями" className="inline-flex cursor-help">
+            <Icons.CheckCircle className="w-3.5 h-3.5 text-amber-500" />
+          </span>
+        );
+      }
+      if (decision === 'rejected') {
+        return (
+          <span title="Не согласовано" className="inline-flex cursor-help">
+            <Icons.XCircle className="w-3.5 h-3.5 text-rose-600" />
+          </span>
+        );
+      }
+      return null;
+    };
+
+    const CreateTaskModal = ({ isOpen, onClose, onCreate }) => {
+      const [version, setVersion] = useState('П');
+      const [prevValue, setPrevValue] = useState('П');
+      const [file, setFile] = useState(null);
+      const [dragActive, setDragActive] = useState(false);
+      const fileInputRef = useRef(null);
+      const [sberDocsNum, setSberDocsNum] = useState("Сн-ЦА/");
+      const [prevSberDocs, setPrevSberDocs] = useState("Сн-ЦА/");
+      const [sberDocsError, setSberDocsError] = useState("");
+
+      if (!isOpen) return null;
+
+      const handleDrag = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.type === "dragenter" || e.type === "dragover") {
+          setDragActive(true);
+        } else if (e.type === "dragleave") {
+          setDragActive(false);
+        }
+      };
+
+      const handleDrop = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setDragActive(false);
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          const droppedFile = e.dataTransfer.files[0];
+          if (droppedFile.name.toLowerCase().endsWith(".docx")) {
+            setFile(droppedFile);
+          } else {
+            alert("Пожалуйста, прикрепите документ в формате .docx");
+          }
+        }
+      };
+
+      const handleFileChange = (e) => {
+        if (e.target.files && e.target.files[0]) {
+          setFile(e.target.files[0]);
+        }
+      };
+
+      const handleVersionChange = (e) => {
+        let val = e.target.value.toUpperCase();
+        if (!val.startsWith('П')) val = 'П' + val.replace(/^П?/i, '');
+        const isDeletion = val.length < prevValue.length;
+        let raw = val.substring(1).replace(/[^0-9\-\.]/g, '');
+
+        if (isDeletion && (prevValue.endsWith('-') || prevValue.endsWith('.')) && val.length === prevValue.length - 1) {
+          raw = raw.slice(0, -1);
+        }
+
+        let formatted = 'П';
+        let currentGroup = 0;
+        let nStr = '';
+
+        for (let i = 0; i < raw.length; i++) {
+          let char = raw[i];
+          if (currentGroup === 0) {
+            if (char >= '0' && char <= '9') {
+              if (nStr === '' && char === '0') continue;
+              nStr += char;
+              if (nStr.length > 5) {
+                nStr = nStr.slice(0, -1);
+                formatted += nStr + '-';
+                currentGroup++;
+                i--;
+                continue;
+              }
+            } else if (char === '-' || char === '.') {
+              if (nStr.length > 0) {
+                formatted += nStr + '-';
+                currentGroup++;
+              }
+            }
+          } else if (currentGroup === 1 || currentGroup === 2) {
+            let groupParts = formatted.split(/[\-\.]/);
+            let groupDigits = groupParts[currentGroup] || '';
+            if (char >= '0' && char <= '9') {
+              if (groupDigits.length < 2) {
+                formatted += char;
+                groupDigits += char;
+              }
+              if (groupDigits.length === 2) {
+                formatted += (currentGroup === 1) ? '-' : '.';
+                currentGroup++;
+              }
+            }
+          } else if (currentGroup === 3) {
+            let groupParts = formatted.split(/[\-\.]/);
+            let groupDigits = groupParts[currentGroup] || '';
+            if (char >= '0' && char <= '9') {
+              if (groupDigits.length < 2) {
+                formatted += char;
+              }
+            }
+          }
+        }
+
+        if (currentGroup === 0) {
+          formatted += nStr;
+        }
+
+        setVersion(formatted);
+        setPrevValue(formatted);
+      };
+
+      const handleVersionKeyDown = (e) => {
+        if (e.key === 'Backspace' && version === 'П') {
+          e.preventDefault();
+        }
+      };
+
+      const validateSberDocs = (val) => {
+        const regex = /^Сн-ЦА\/\d{7}-26$/;
+        if (!val || val === "Сн-ЦА/") {
+          setSberDocsError("Укажите номер карточки SberDocs");
+          return false;
+        }
+        if (!regex.test(val)) {
+          setSberDocsError("Неверный формат. Пример: Сн-ЦА/1000101-26");
+          return false;
+        }
+        setSberDocsError("");
+        return true;
+      };
+
+      const handleSberDocsChange = (e) => {
+        let val = e.target.value;
+        if (!val.startsWith("Сн-ЦА/")) {
+          val = "Сн-ЦА/" + val.replace(/^Сн\-ЦА\/?/i, "");
+        }
+        setSberDocsNum(val);
+        setPrevSberDocs(val);
+        if (sberDocsError) validateSberDocs(val);
+      };
+
+      const handleSberDocsKeyDown = (e) => {
+        if (e.key === "Backspace" && sberDocsNum === "Сн-ЦА/") {
+          e.preventDefault();
+        }
+      };
+
+      const isVersionValid = /^П([1-9]\d{0,4})-\d{2}-\d{2}\.\d{2}$/.test(version);
+      const isSberDocsValid = /^Сн-ЦА\/\d{7}-26$/.test(sberDocsNum);
+      const isFormValid = isVersionValid && isSberDocsValid;
+
+      const handleSubmit = () => {
+        const isVerValid = /^П([1-9]\d{0,4})-\d{2}-\d{2}\.\d{2}$/.test(version);
+        const isDocsValid = validateSberDocs(sberDocsNum);
+        if (!isVerValid || !isDocsValid) return;
+
+        onCreate({ version, fileName: file ? file.name : null, sberDocsNum });
+        setVersion('П');
+        setPrevValue('П');
+        setSberDocsNum('Сн-ЦА/');
+        setPrevSberDocs('Сн-ЦА/');
+        setFile(null);
+        onClose();
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white border border-slate-100 rounded-2xl p-8 max-w-[420px] w-full shadow-2xl flex flex-col relative text-left">
+            <h2 className="text-xl font-bold text-slate-800 mb-5">Новая задача валидации</h2>
+            
+            <div className="mb-5">
+              <label className="block text-sm font-semibold text-gray-500 mb-2">Укажите номер карточки SberDocs</label>
+              <input 
+                type="text" 
+                value={sberDocsNum}
+                onChange={handleSberDocsChange}
+                onKeyDown={handleSberDocsKeyDown}
+                placeholder="Сн-ЦА/1000101-26"
+                className="w-full px-4 py-3 border border-gray-205 rounded-xl text-lg font-mono tracking-wider outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 bg-white text-gray-800"
+              />
+              {sberDocsError && (
+                <p className="text-xs text-rose-500 mt-1 font-semibold">{sberDocsError}</p>
+              )}
+            </div>
+
+            <div className="mb-5">
+              <label className="block text-sm font-semibold text-gray-500 mb-2">Укажите версию процесса для валидации</label>
+              <input 
+                type="text" 
+                value={version}
+                onChange={handleVersionChange}
+                onKeyDown={handleVersionKeyDown}
+                placeholder="ПN-XX-XX.XX"
+                className="w-full px-4 py-3 border border-gray-205 rounded-xl text-lg font-mono tracking-wider outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 bg-white text-gray-800"
+              />
+            </div>
+
+            <div className="mb-8">
+              <label className="block text-sm font-semibold text-gray-500 mb-2">
+                Прикрепить документ процесса <span className="text-gray-400 font-normal">(опционально)</span>
+              </label>
+              
+              {!file ? (
+                <div 
+                  onDragEnter={handleDrag} onDragOver={handleDrag} onDragLeave={handleDrag} onDrop={handleDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`border-2 border-dashed ${dragActive ? "border-indigo-500 bg-indigo-50/50" : "border-gray-200 hover:border-indigo-400 bg-slate-50/50"} rounded-xl p-5 text-center cursor-pointer transition-all`}
+                >
+                  <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".docx" className="hidden" />
+                  <span className="text-2xl mb-1.5 block">📄</span>
+                  <div className="text-xs text-gray-500 leading-normal">
+                    <span className="text-indigo-600 font-bold hover:underline">Выберите файл</span> или перетащите сюда<br />.docx
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/40">
+                  <div className="flex items-center gap-2 overflow-hidden">
+                    <span className="text-lg shrink-0">📝</span>
+                    <span className="text-sm text-indigo-700 font-bold truncate">{file.name}</span>
+                  </div>
+                  <button onClick={() => setFile(null)} className="text-gray-400 hover:text-rose-500 font-bold text-lg shrink-0 px-2" title="Удалить файл">×</button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+              <button 
+                onClick={() => { setVersion('П'); setPrevValue('П'); setSberDocsNum('Сн-ЦА/'); setPrevSberDocs('Сн-ЦА/'); setFile(null); onClose(); }} 
+                className="px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+              >
+                Отмена
+              </button>
+              <button 
+                onClick={handleSubmit} 
+                disabled={!isFormValid} 
+                className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-sm font-semibold text-white shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Ок
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    const MyTasks = () => {
+      const [activeTab, setActiveTab] = useState('assigned');
+      const [isModalOpen, setIsModalOpen] = useState(false);
+      const [searchQuery, setSearchQuery] = useState('');
+      const [filterComplexity, setFilterComplexity] = useState('All');
+      const [filterBlock, setFilterBlock] = useState('All');
+      const [filterTribe, setFilterTribe] = useState('All');
+      const [createdFrom, setCreatedFrom] = useState('');
+      const [createdTo, setCreatedTo] = useState('');
+      const [deadlineFrom, setDeadlineFrom] = useState('');
+      const [deadlineTo, setDeadlineTo] = useState('');
+      const [filtersOpen, setFiltersOpen] = useState(false);
+      const [tasks, setTasks] = useState(MOCK_TASKS);
+      const [toastMessage, setToastMessage] = useState(null);
+
+      const tribes = Array.from(new Set(MOCK_TASKS.map(t => t.tribe)));
+      const blocks = Array.from(new Set(MOCK_TASKS.map(t => t.block)));
+
+      const activeCount = [
+        filterComplexity !== 'All', filterBlock !== 'All', filterTribe !== 'All',
+        createdFrom, createdTo, deadlineFrom, deadlineTo
+      ].filter(Boolean).length;
+
+      const resetFilters = () => {
+        setFilterComplexity('All'); setFilterBlock('All'); setFilterTribe('All');
+        setCreatedFrom(''); setCreatedTo('');
+        setDeadlineFrom(''); setDeadlineTo('');
+      };
+
+      const toastTimeoutRef = useRef(null);
+      const showToast = msg => {
+        setToastMessage(msg);
+        if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+        toastTimeoutRef.current = setTimeout(() => setToastMessage(null), 3000);
+      };
+
+      const handleCreateTask = ({ version, fileName, sberDocsNum }) => {
+        const taskId = sberDocsNum;
+        const today = new Date().toISOString().split('T')[0];
+        const deadlineDate = new Date();
+        deadlineDate.setDate(deadlineDate.getDate() + 5);
+        const deadline = deadlineDate.toISOString().split('T')[0];
+
+        const newTask = {
+          id: taskId,
+          title: `Валидация процесса ${version}`,
+          status: 'assigned',
+          complexity: 'Базовая',
+          dataType: 'file',
+          type: 'Валидация',
+          createdAt: today,
+          deadline: deadline,
+          block: 'КИБ',
+          tribe: 'Дивизион "Малый и Микро Бизнес"',
+          author: 'Иванов И.И.',
+          version: version,
+          fileName: fileName
+        };
+
+        setTasks([newTask, ...tasks]);
+        showToast(`Создана задача: ${taskId}`);
+      };
+
+      const inRange = (d, from, to) => {
+        if (!from && !to) return true;
+        const dt = new Date(d);
+        if (from && dt < new Date(from)) return false;
+        if (to && dt > new Date(to)) return false;
+        return true;
+      };
+
+      const filtered = tasks.filter(t =>
+        t.status === activeTab &&
+        (!searchQuery || t.title.toLowerCase().includes(searchQuery.toLowerCase())) &&
+        (filterComplexity === 'All' || t.complexity === filterComplexity) &&
+        (filterBlock === 'All' || t.block === filterBlock) &&
+        (filterTribe === 'All' || t.tribe === filterTribe) &&
+        inRange(t.createdAt, createdFrom, createdTo) &&
+        inRange(t.deadline, deadlineFrom, deadlineTo)
+      );
+
+
+
+      const inp = "w-full px-3 py-2 border border-gray-200 rounded-xl text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 bg-white text-gray-600";
+      const lbl = "block text-xs font-semibold text-gray-400 mb-1 uppercase tracking-wide";
+
+      return (
+        <div className="relative pt-6 max-w-7xl mx-auto px-8 pb-12 w-full">
+          {toastMessage && (
+            <div className="fixed bottom-6 right-6 bg-gray-900 text-white px-6 py-3 rounded-xl shadow-2xl z-50 flex items-center gap-3">
+              <Icons.CheckCircle className="w-5 h-5 text-emerald-400" />
+              <span className="text-sm font-medium">{toastMessage}</span>
+            </div>
+          )}
+
+          <div className="flex flex-col bg-white/60 backdrop-blur-xl p-6 rounded-2xl border border-gray-100 shadow-sm mb-6 gap-4">
+
+            {/* ── Header row ── */}
+            <div className="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
+                  Мои задачи
+                  <span className="bg-indigo-100 text-indigo-700 text-sm py-1 px-3 rounded-full font-bold">
+                    {tasks.filter(t => t.status !== 'completed').length}
+                  </span>
+                </h1>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {/* Search — always visible */}
+                <div className="relative">
+                  <Icons.Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4" />
+                  <input type="text" placeholder="Поиск задач..."
+                    value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+                    className="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 w-52" />
+                </div>
+
+                {/* Toggle filters button */}
+                <button
+                  onClick={() => setFiltersOpen(o => !o)}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-all
+                    ${filtersOpen || activeCount > 0
+                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                      : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'}`}
+                >
+                  <Icons.Filter className="w-4 h-4" />
+                  Фильтры
+                  {activeCount > 0 && (
+                    <span className="bg-indigo-600 text-white text-xs font-bold px-1.5 py-0.5 rounded-full leading-none">
+                      {activeCount}
+                    </span>
+                  )}
+                  <Icons.ChevronDown className={`w-4 h-4 transition-transform duration-300 ${filtersOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {/* Create button */}
+                <button
+                  onClick={() => setIsModalOpen(true)}
+                  className="px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 shadow-sm flex gap-2 items-center">
+                  <Icons.CheckCircle className="h-4 w-4" /> Валидация
+                </button>
+              </div>
+            </div>
+
+            {/* ── Collapsible filter panel ── */}
+            <div className={`filter-panel ${filtersOpen ? 'open' : 'closed'}`}>
+              <div className="pt-4 border-t border-gray-100 flex flex-col gap-4">
+
+                {/* Row 1: dropdowns + reset */}
+                <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_1fr_auto] gap-3 items-end">
+                  <div>
+                    <label className={lbl}>Сложность</label>
+                    <select value={filterComplexity} onChange={e => setFilterComplexity(e.target.value)} className={inp}>
+                      <option value="All">Все</option>
+                      <option value="Простая">Простая</option>
+                      <option value="Базовая">Базовая</option>
+                      <option value="Средняя">Средняя</option>
+                      <option value="Сложная">Сложная</option>
+                      <option value="Экспертная">Экспертная</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={lbl}>Блок</label>
+                    <select value={filterBlock} onChange={e => setFilterBlock(e.target.value)} className={inp}>
+                      <option value="All">Все блоки</option>
+                      {blocks.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={lbl}>Трайб/ССП</label>
+                    <select value={filterTribe} onChange={e => setFilterTribe(e.target.value)} className={inp}>
+                      <option value="All">Все трайбы</option>
+                      {tribes.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </div>
+                  <button
+                    onClick={resetFilters}
+                    disabled={activeCount === 0}
+                    title="Сбросить фильтры"
+                    className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold border transition-all
+                      ${activeCount > 0 ? 'bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-100 cursor-pointer' : 'bg-gray-50 text-gray-300 border-gray-100 cursor-default'}`}>
+                    <Icons.XCircle className="w-4 h-4" /> Сбросить
+                  </button>
+                </div>
+
+                {/* Row 2: date ranges */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="bg-gray-50 rounded-xl p-3 border border-gray-100">
+                    <div className="flex items-center gap-1.5 mb-2">
+                      <Icons.Calendar className="w-3.5 h-3.5 text-indigo-400" />
+                      <span className="text-xs font-bold text-gray-500 uppercase tracking-wide">Дата создания</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div><label className={lbl}>От</label><input type="date" value={createdFrom} onChange={e => setCreatedFrom(e.target.value)} className={inp} /></div>
+                      <div><label className={lbl}>До</label><input type="date" value={createdTo} onChange={e => setCreatedTo(e.target.value)} className={inp} /></div>
+                    </div>
+                  </div>
+                  <div className="bg-gray-50 rounded-xl p-3 border border-gray-100">
+                    <div className="flex items-center gap-1.5 mb-2">
+                      <Icons.Clock className="w-3.5 h-3.5 text-rose-400" />
+                      <span className="text-xs font-bold text-gray-500 uppercase tracking-wide">Срок выполнения</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div><label className={lbl}>От</label><input type="date" value={deadlineFrom} onChange={e => setDeadlineFrom(e.target.value)} className={inp} /></div>
+                      <div><label className={lbl}>До</label><input type="date" value={deadlineTo} onChange={e => setDeadlineTo(e.target.value)} className={inp} /></div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          {/* ── Tabs ── */}
+          <div className="flex gap-6 mb-6 border-b border-gray-200 px-2">
+            {[['assigned', 'Назначены'], ['in-progress', 'В работе'], ['completed', 'Выполнены']].map(([id, label]) => (
+              <button key={id} onClick={() => setActiveTab(id)}
+                className={`pb-3 font-semibold text-sm border-b-2 transition-colors ${activeTab === id ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                {label} ({tasks.filter(t => t.status === id).length})
+              </button>
+            ))}
+          </div>
+
+          {/* ── Cards ── */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filtered.length === 0 ? (
+              <div className="col-span-full py-16 text-center bg-white/40 rounded-2xl border border-dashed border-gray-300 flex flex-col items-center justify-center">
+                <Icons.Filter className="h-8 w-8 text-gray-300 mb-3" />
+                <span className="text-gray-500 font-medium">Задачи не найдены</span>
+                {(searchQuery || activeCount > 0) && (
+                  <button onClick={() => { resetFilters(); setSearchQuery(''); }} className="mt-3 text-sm text-indigo-500 hover:underline">Сбросить все фильтры</button>
+                )}
+              </div>
+            ) : filtered.map(t => (
+              <div key={t.id} className={`glass-card p-5 flex flex-col justify-between ${activeTab === 'completed' ? 'opacity-80 grayscale-[20%]' : 'hover:-translate-y-1'}`}>
+                <div>
+                  <div className="flex justify-between items-center mb-3">
+                    <span className="text-xs font-bold text-gray-400 leading-none">{t.id}</span>
+                    <div className="flex items-center gap-1.5">
+                      {t.version && (
+                        <span title={`Версия: ${t.version}`} className="inline-flex cursor-help">
+                          <Icons.Database className="w-4 h-4 text-gray-400" />
+                        </span>
+                      )}
+                      {t.fileName && (
+                        <span title={t.fileName} className="inline-flex cursor-help">
+                          <Icons.FileText className="w-4 h-4 text-gray-400" />
+                        </span>
+                      )}
+                      <ComplexityBadge complexity={t.complexity} />
+                      {t.status === 'completed' && t.decision && <DecisionIcon decision={t.decision} />}
+                    </div>
+                  </div>
+                  <h3 className={`font-semibold ${activeTab === 'completed' ? 'text-gray-600' : 'text-gray-900'}`}>{t.title}</h3>
+                  <div className="mt-2">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-semibold bg-indigo-50 text-indigo-700">
+                      <Icons.CheckCircle className="w-3 h-3" /> {t.type}
+                    </span>
+                  </div>
+                  <div className="mt-4 space-y-2 bg-gray-50/50 p-3 rounded-xl border border-gray-100 text-xs text-gray-500">
+                    <div>Блок: <span className="font-semibold text-gray-700">{t.block}</span></div>
+                    <div>Трайб/ССП: <span className="font-semibold text-gray-700">{t.tribe}</span></div>
+                    <div>Автор: <span className="font-semibold text-gray-700">{t.author}</span></div>
+                    <div className="border-t border-gray-200/50 my-1"></div>
+                    <div className="flex items-center gap-2"><Icons.Calendar className="w-3.5 h-3.5 shrink-0 text-indigo-400" /> Создана: <span className="font-semibold text-gray-700">{t.createdAt}</span></div>
+                    <div className="flex items-center gap-2"><Icons.Clock className="w-3.5 h-3.5 shrink-0 text-rose-400" /> Срок до: <span className="font-semibold text-gray-700">{t.deadline}</span></div>
+                  </div>
+                </div>
+                {activeTab !== 'completed' ? (
+                  <div className="mt-4">
+                    {activeTab === 'assigned'
+                      ? <button onClick={() => { setTasks(tasks.map(x => x.id === t.id ? { ...x, status: 'in-progress' } : x)); showToast(`Взято в работу: ${t.id}`); }} className="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-semibold flex items-center justify-center gap-2 rounded-lg"><Icons.Plus className="w-4 h-4" /> Взять в работу</button>
+                      : <button onClick={() => { setTasks(tasks.map(x => x.id === t.id ? { ...x, status: 'completed', decision: 'approved' } : x)); showToast(`Задача ${t.id} выполнена`); }} className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-semibold flex items-center justify-center gap-2 rounded-lg"><Icons.CheckCircle className="w-4 h-4" /> Выполнить</button>
+                    }
+                  </div>
+                ) : (
+                  <div className="mt-4">
+                    <button onClick={() => showToast(`Просмотр выполненной задачи: ${t.id} (только для чтения)`)} className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-semibold flex items-center justify-center gap-2 rounded-lg">
+                      <Icons.CheckCircle className="w-4 h-4" /> Выполнено
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          <CreateTaskModal 
+            isOpen={isModalOpen} 
+            onClose={() => setIsModalOpen(false)} 
+            onCreate={handleCreateTask} 
+          />
+        </div>
+      );
+    };
+
+    const Sidebar = ({ currentPage, setCurrentPage }) => (
+      <div className="w-64 bg-white/80 backdrop-blur-md border-r border-gray-200/60 h-screen fixed top-0 left-0 flex flex-col shadow-sm z-50">
+        <div className="p-6 flex items-center space-x-3 mb-4">
+          <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-xl flex items-center justify-center text-white font-bold text-xl">B</div>
+          <span className="text-xl font-bold text-gray-800">BPMax</span>
+        </div>
+        <nav className="flex-1 px-4 space-y-1.5">
+          {[{ id: 'tasks', n: 'Мои задачи', i: '📋' }].map(item => (
+            <button key={item.id} onClick={() => setCurrentPage(item.id)}
+              className={`w-full flex items-center px-4 py-3 rounded-xl transition-all text-left ${currentPage === item.id ? 'bg-indigo-50 text-indigo-700 font-semibold' : 'text-gray-600 hover:bg-gray-50 font-medium'}`}>
+              <span className="mr-3 text-lg">{item.i}</span>{item.n}
+            </button>
+          ))}
+        </nav>
+      </div>
+    );
+
+    const App = () => {
+      const [currentPage, setCurrentPage] = useState('tasks');
+      return (
+        <div className="flex">
+          <Sidebar currentPage={currentPage} setCurrentPage={setCurrentPage} />
+          <div className="flex-1 ml-64 min-h-screen">
+            {currentPage === 'tasks' && <MyTasks />}
+          </div>
+        </div>
+      );
+    };
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+
+</html>
